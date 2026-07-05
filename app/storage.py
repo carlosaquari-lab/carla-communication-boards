@@ -3,7 +3,7 @@ from __future__ import annotations
 import hashlib
 import os
 import shutil
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 
 from app.i18n import default_project_name
 from app.models import StoryProject, default_scene
@@ -157,8 +157,9 @@ def _resolve_asset_path(value: str, project_path: str) -> str:
     if not value:
         return ""
     path = Path(value)
-    if path.is_absolute():
+    if path.is_absolute() or PureWindowsPath(value).is_absolute():
         return str(path)
+    path = Path(value.replace("\\", "/"))
     return str((Path(project_path).parent / path).resolve())
 
 

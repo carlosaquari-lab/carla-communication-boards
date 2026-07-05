@@ -52,6 +52,41 @@ def test_asset_paths_are_saved_relative_and_resolved_on_load(tmp_path):
     assert loaded.scenes[0].cells[0].image_path.endswith("comunicacion_assets\\images\\pictogram.png") or loaded.scenes[0].cells[0].image_path.endswith("comunicacion_assets/images/pictogram.png")
 
 
+def test_load_resolves_legacy_windows_relative_asset_paths(tmp_path):
+    project_path = tmp_path / "projects" / "legacy.json"
+    image_path = project_path.parent / "legacy_assets" / "images" / "photo.jpg"
+    image_path.parent.mkdir(parents=True)
+    image_path.write_bytes(b"legacy image")
+    project_path.write_text(
+        json.dumps(
+            {
+                "project_name": "LEGACY",
+                "grid_rows": 1,
+                "grid_cols": 1,
+                "initial_scene_id": "scene_1",
+                "current_scene_index": 0,
+                "scenes": [
+                    {
+                        "id": "scene_1",
+                        "title": "Legacy scene",
+                        "background_image": r"legacy_assets\images\photo.jpg",
+                        "scene_audio": "",
+                        "cells": [],
+                        "hotspots": [],
+                    }
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    loaded = load_project(str(project_path))
+
+    resolved = loaded.scenes[0].background_image
+    assert resolved == str(image_path.resolve())
+    assert image_path.exists()
+
+
 def test_load_old_project_without_scene_topic_defaults_to_empty_string(tmp_path):
     project_path = tmp_path / "antiguo.json"
     project_path.write_text(
