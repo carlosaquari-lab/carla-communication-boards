@@ -1,17 +1,17 @@
 # CARLA 4.0.0
 
-CARLA is a desktop application for building and using visual communication boards oriented to daily routines, language support, and communicative interaction. The software combines configurable scenes and cells with text, images, pictograms, selectable audio files, text-to-speech, and structured research logging.
+CARLA is a desktop application for creating and using hybrid visual scene communication boards in aphasia-oriented speech and language intervention. It combines visual scenes, interactive hotspots, configurable communication cells, message construction, speech and audio output, and session records within a single local environment.
 
-This cleaned source base corresponds to the audited 4.0.0 line and is intended to provide a clearer, more reusable project structure for continued development, external review, and future publication.
+Cells and hotspots can be associated with professional descriptors, including communicative typologies and discourse functions. During use, CARLA can summarize selected elements, generated text, audio and text-to-speech output, time by scene, interactions by scene, and manual professional annotations such as communicative turns. These features support structured review and descriptive analysis of communication sessions by speech-language therapists.
 
 ## Main capabilities
 
-- Scene-based communication boards with editable cells
-- Support for text, local images, ARASAAC pictograms, audio, and TTS
-- Therapist and User modes
-- Project save/load in JSON
-- Runtime asset management for project-specific resources
-- Integrated research logging with event files and session summaries
+- Hybrid visual scene communication boards with editable scenes, hotspots, and cells
+- Support for text, local images, ARASAAC pictograms, audio, and text-to-speech
+- Therapist and User modes for preparing and using communication activities
+- Professional descriptors for cells and hotspots, including communicative typologies and discourse functions
+- Project save/load in JSON with project-specific assets
+- Integrated research logging with event files, session summaries, time by scene, and interactions by scene
 
 ## Project structure
 
