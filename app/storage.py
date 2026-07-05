@@ -32,8 +32,8 @@ def _sanitize_name(name: str) -> str:
     return safe or "asset"
 
 
-def _file_sha1(path: Path) -> str:
-    hasher = hashlib.sha1()
+def _file_sha256(path: Path) -> str:
+    hasher = hashlib.sha256()
     with path.open("rb") as fh:
         for chunk in iter(lambda: fh.read(1024 * 1024), b""):
             hasher.update(chunk)
@@ -43,14 +43,14 @@ def _file_sha1(path: Path) -> str:
 def _find_existing_identical_asset(src: Path, dest_dir: Path) -> Path | None:
     if not dest_dir.exists():
         return None
-    src_hash = _file_sha1(src)
+    src_hash = _file_sha256(src)
     for candidate in dest_dir.iterdir():
         if not candidate.is_file():
             continue
         if candidate.suffix.lower() != src.suffix.lower():
             continue
         try:
-            if _file_sha1(candidate) == src_hash:
+            if _file_sha256(candidate) == src_hash:
                 return candidate
         except Exception:
             continue
@@ -100,7 +100,7 @@ def _copy_asset_for_project(asset_path: str, project_path: str, bucket: str) -> 
                 dest = candidate
                 break
             try:
-                if candidate.is_file() and _file_sha1(candidate) == _file_sha1(src_resolved):
+                if candidate.is_file() and _file_sha256(candidate) == _file_sha256(src_resolved):
                     dest = candidate
                     break
             except Exception:

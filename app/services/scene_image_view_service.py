@@ -236,7 +236,7 @@ class SceneImageViewService:
 
         if scene_original is None:
             if current_mode == "design":
-                # Sara 0.1.28: v0.1.18 base + large grey central plus.
+                # Base image with a large grey central plus.
                 # The plus is part of the placeholder image, not a Tk overlay.
                 placeholder = Image.new("RGBA", (width, height), (242, 242, 242, 255))
                 draw = ImageDraw.Draw(placeholder, "RGBA")

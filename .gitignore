@@ -17,9 +17,11 @@ venv/
 build/
 dist/
 *.spec
-carla_data/logs/*
-!carla_data/logs/README.txt
+carla_data/logs/
+carla_data/users.csv
 carla_data/audio/recordings/
 carla_data/settings.json
 carla_data/arasaac_cache/*
 !carla_data/arasaac_cache/README.txt
+CLEANUP_REPORT.txt
+CHANGES_4.0.0_fix*.txt

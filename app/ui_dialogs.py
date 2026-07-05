@@ -1,10 +1,8 @@
 from __future__ import annotations
 
 from pathlib import Path
-import os
 import tkinter as tk
 from tkinter import colorchooser, filedialog, ttk
-from urllib.error import HTTPError, URLError
 from typing import Callable
 
 from PIL import Image, ImageTk
@@ -13,7 +11,7 @@ from app import config
 from app.i18n import default_scene_title, discourse_options, get_language, tr, typology_options
 from app.audio import AudioManager
 from app.models import CellData, HotspotData, Scene
-from app.services.audio_recording_service import AudioRecordingService, AudioRecordingServiceError, WavRecordingSession
+from app.services.audio_recording_service import AudioRecordingService, WavRecordingSession
 from app.services.arasaac_service import ArasaacResult, ArasaacService, ArasaacServiceError
 from app.services.dialog_service import DialogService
 from app.services.fitzgerald_service import apply_typology_to_cell, category_for_typology

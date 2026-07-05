@@ -19,6 +19,9 @@ from app import config
 ARASAAC_API_BASE = "https://api.arasaac.org/api/pictograms"
 ARASAAC_IMAGES_BASE = "https://static.arasaac.org/pictograms"
 DEFAULT_RESULT_LIMIT = 12
+ALLOWED_ARASAAC_HOSTS = frozenset({'api.arasaac.org', 'static.arasaac.org'})
+MAX_API_RESPONSE_BYTES = 2 * 1024 * 1024
+MAX_IMAGE_RESPONSE_BYTES = 10 * 1024 * 1024
 
 
 @dataclass
@@ -51,10 +54,15 @@ class ArasaacService:
             return []
         language = self._normalize_language(language)
         url = f"{ARASAAC_API_BASE}/{language}/search/{urllib.parse.quote(query)}"
+        self._validate_url(url)
         try:
-            with urllib.request.urlopen(url, timeout=self.timeout, context=self._ssl_context) as response:
-                raw_payload = response.read().decode('utf-8')
+            # The requested URL and any redirect are restricted to trusted HTTPS hosts.
+            with urllib.request.urlopen(url, timeout=self.timeout, context=self._ssl_context) as response:  # nosec B310
+                self._validate_url(response.geturl())
+                raw_payload = self._read_limited(response, MAX_API_RESPONSE_BYTES).decode('utf-8')
             payload = json.loads(raw_payload)
+        except ArasaacServiceError:
+            raise
         except HTTPError as e:
             if getattr(e, 'code', None) == 404:
                 return []
@@ -127,9 +135,14 @@ class ArasaacService:
         return self._download_image(url)
 
     def _download_image(self, url: str) -> Image.Image:
+        self._validate_url(url)
         try:
-            with urllib.request.urlopen(url, timeout=self.timeout, context=self._ssl_context) as response:
-                content = response.read()
+            # The requested URL and any redirect are restricted to trusted HTTPS hosts.
+            with urllib.request.urlopen(url, timeout=self.timeout, context=self._ssl_context) as response:  # nosec B310
+                self._validate_url(response.geturl())
+                content = self._read_limited(response, MAX_IMAGE_RESPONSE_BYTES)
+        except ArasaacServiceError:
+            raise
         except HTTPError as e:
             raise ArasaacServiceError('http', f'HTTP {e.code}: {e.reason}', e) from e
         except (URLError, TimeoutError, socket.timeout, ssl.SSLError) as e:
@@ -143,6 +156,29 @@ class ArasaacService:
                 return image.convert('RGBA')
         except (UnidentifiedImageError, OSError, ValueError) as e:
             raise ArasaacServiceError('image', str(e), e) from e
+
+    @staticmethod
+    def _validate_url(url: str) -> None:
+        try:
+            parsed = urllib.parse.urlsplit(url)
+            port = parsed.port
+        except (TypeError, ValueError) as e:
+            raise ArasaacServiceError('url', 'Invalid ARASAAC URL.', e) from e
+        if (
+            parsed.scheme.lower() != 'https'
+            or parsed.hostname not in ALLOWED_ARASAAC_HOSTS
+            or parsed.username is not None
+            or parsed.password is not None
+            or port not in (None, 443)
+        ):
+            raise ArasaacServiceError('url', 'ARASAAC URL must use HTTPS and an approved host.')
+
+    @staticmethod
+    def _read_limited(response, max_bytes: int) -> bytes:
+        content = response.read(max_bytes + 1)
+        if len(content) > max_bytes:
+            raise ArasaacServiceError('payload', f'ARASAAC response exceeds {max_bytes} bytes.')
+        return content
 
     def _local_file_path(self, pictogram_id: int) -> Path:
         return self.cache_dir / f'arasaac_{int(pictogram_id)}.png'

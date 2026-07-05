@@ -3,8 +3,6 @@ from __future__ import annotations
 import os
 from typing import Callable
 
-from app import config
-
 
 class ProjectWorkflowService:
     """Handle project lifecycle actions outside ui_main."""

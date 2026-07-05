@@ -1,5 +1,5 @@
 from app.controller import AppController
-from app.models import HotspotData, StoryProject
+from app.models import HotspotData
 from app.storage import save_project
 
 

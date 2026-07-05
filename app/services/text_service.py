@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from typing import Iterable
-
 from app import config
 from app.models import TextStyleConfig
 from app.utils import clamp_text

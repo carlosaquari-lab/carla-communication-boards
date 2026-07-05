@@ -9,7 +9,7 @@ from PIL import Image, ImageDraw, ImageTk
 from app import config
 from app.audio import AudioManager
 from app.controller import AppController
-from app.models import CellData, HotspotData, Scene, StoryProject
+from app.models import HotspotData, Scene, StoryProject
 from app.research import ResearchLogger
 from app.ui_cells import CellWidget
 from app.ui_dialogs import CellEditorDialog, GridSettingsDialog, HotspotEditorDialog, SceneEditorDialog, UserSelectionDialog
