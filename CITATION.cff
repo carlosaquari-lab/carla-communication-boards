@@ -7,11 +7,12 @@ authors:
     given-names: "Carlos"
 version: "4.0.0"
 license: MIT
-abstract: "A desktop visual communication tool supporting scenes, communicative cells, hotspots, message construction, audio, and optional research logging."
+repository-code: "https://github.com/carlosaquari-lab/carla-communication-boards"
+abstract: "A desktop visual communication tool supporting scenes, communicative cells, hotspots, message construction, audio, and optional research logs."
 keywords:
   - aphasia
   - augmentative and alternative communication
   - visual communication
   - speech and language therapy
   - research software
-# date-released and repository-code will be added for the definitive public release.
+
