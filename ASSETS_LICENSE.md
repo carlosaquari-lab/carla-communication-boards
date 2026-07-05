@@ -22,25 +22,24 @@ still be confirmed before publication. They are covered only by the license or
 status established for those specific images, not automatically by the MIT
 License or CARLA's CC BY 4.0 terms.
 
-## ARASAAC resources
+## ARASAAC integration
 
-CARLA may allow users to search for, download, or incorporate ARASAAC
-pictograms into projects. ARASAAC pictograms are third-party resources. They
-are not part of the CARLA source code and are not distributed under the MIT
-License or under CARLA's CC BY 4.0 terms.
+CARLA can optionally search for and download pictograms from ARASAAC at runtime
+through its online resources and API. ARASAAC pictograms are not redistributed as part
+of this repository. Dynamically downloaded pictograms and cache files are
+runtime data and are excluded from the public source distribution.
 
-Pictograms author: Sergio Palao. Origin: ARASAAC
-(http://www.arasaac.org). License: CC (BY-NC-SA). Owner: Government of Aragon
-(Spain).
+Downloaded ARASAAC pictograms remain subject to ARASAAC's own license terms.
+CARLA's MIT License and the CC BY 4.0 terms for original CARLA materials do not
+apply to ARASAAC pictograms or to other third-party resources downloaded by
+users.
 
-The pictographic symbols used are the property of the Government of Aragon and
-have been created by Sergio Palao for ARASAAC (http://www.arasaac.org), which
-distributes them under a Creative Commons BY-NC-SA license.
+Attribution:
 
-Users and distributors must comply with the ARASAAC license, attribution,
-non-commercial-use, and share-alike requirements. Dynamically downloaded
-ARASAAC cache files are runtime data and are excluded from the public source
-distribution.
+- Author of pictograms: Sergio Palao.
+- Source: [ARASAAC](https://www.arasaac.org).
+- Owner: Gobierno de Aragón (Spain).
+- License: Creative Commons BY-NC-SA.
 
 ## Third-party assets
 
@@ -65,7 +64,7 @@ data and must never be included in a public release.
 | `carla_data/assets/icons/` | Interface icons | Pending verification | Record creator, source, and redistribution permission for each icon set |
 | `carla_data/projects/WASHING_HANDS_ROUTINE_assets/images/` | Non-clinical demonstration images | Pending final authorship and redistribution verification | Confirm creator, creation method, and publication permission |
 | `carla_data/projects/VISIT_TO_THE PARK_assets/images/` | Non-clinical demonstration images | Pending final authorship and redistribution verification | Confirm creator, creation method, and publication permission |
-| ARASAAC pictograms downloaded or incorporated by users | Third-party pictograms | Creative Commons BY-NC-SA; ARASAAC terms apply | Preserve official attribution and do not relicense as MIT or CC BY 4.0 |
+| Optional ARASAAC pictograms downloaded by users (not included in this repository) | Third-party runtime resources | Creative Commons BY-NC-SA; ARASAAC terms apply | Preserve official attribution and do not relicense as MIT or CC BY 4.0 |
 | `carla_data/audio/recordings/` | Runtime or personal recordings | Private runtime data; excluded from publication | Never include in a public release |
 
 ## Pending verification

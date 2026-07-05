@@ -7,7 +7,7 @@ Cells and hotspots can be associated with professional descriptors, including co
 ## Main capabilities
 
 - Hybrid visual scene communication boards with editable scenes, hotspots, and cells
-- Support for text, local images, ARASAAC pictograms, audio, and text-to-speech
+- Support for text, local images, optional ARASAAC pictogram search/download, audio, and text-to-speech
 - Therapist and User modes for preparing and using communication activities
 - Professional descriptors for cells and hotspots, including communicative typologies and discourse functions
 - Project save/load in JSON with project-specific assets
