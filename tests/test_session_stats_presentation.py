@@ -194,6 +194,58 @@ def test_time_by_scene_is_presented_in_natural_scene_order():
     assert text.index("- Scene 3: 20 s") < text.index("- Scene 10: 5 s")
 
 
+def test_session_stats_include_scene_topic_when_available():
+    previous_language = get_language()
+    set_language("en")
+    try:
+        text = _format_stats(
+            project_name="WASHING_HANDS_ROUTINE",
+            current_scene_index=1,
+            current_scene_title="SCENE 2 – WITHOUT TEXT",
+            current_scene_topic="Hand drying",
+            total_scenes=3,
+            rows=4,
+            cols=5,
+            mode="User",
+            research_enabled=True,
+            user_name="",
+            session_type="test",
+            is_anonymous=True,
+            session_counters={},
+            word_counter=Counter(),
+            key_counter=Counter(),
+            hotspot_counter=Counter(),
+            system_action_counter=Counter(),
+            pressed_element_counter=Counter(),
+            representation_counter=Counter(),
+            typology_counter=Counter(),
+            function_counter=Counter(),
+            audio_source_counter=Counter(),
+            scene_dwell_counter=Counter({"scene_2": 30, "scene_3": 5}),
+            scene_interactions={"scene_2": {"cell_activation": 2}},
+            scene_metadata={
+                "scene_2": {
+                    "scene_title": "SCENE 2 – WITHOUT TEXT",
+                    "scene_topic": "Hand drying",
+                },
+                "scene_3": {
+                    "scene_title": "SCENE 3",
+                    "scene_topic": "",
+                },
+            },
+        )
+    finally:
+        set_language(previous_language)
+
+    assert "Current scene: 2/3" in text
+    assert "Current scene title: SCENE 2 – WITHOUT TEXT" in text
+    assert "Current scene topic: Hand drying" in text
+    assert "- Scene 2 – SCENE 2 – WITHOUT TEXT: 30 s" in text
+    assert "Topic: Hand drying" in text
+    assert "- Scene 2 – SCENE 2 – WITHOUT TEXT\n  Topic: Hand drying" in text
+    assert "No topic" not in text
+
+
 def test_research_workflow_counts_professional_annotations_from_existing_event_log(tmp_path):
     research = ResearchLogger(logs_dir=str(tmp_path), schema_version="test", ui_language="es")
     research.set_enabled(True)

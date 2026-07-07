@@ -90,6 +90,26 @@ def _localized_label(kind: str, key: str) -> str:
             return ui(f"Scene {int(suffix)}", f"Escena {int(suffix)}")
     return mapping.get(key, key)
 
+
+def _scene_metadata(scene_metadata: dict | None, scene_id: str) -> dict:
+    if not isinstance(scene_metadata, dict):
+        return {}
+    metadata = scene_metadata.get(scene_id) or scene_metadata.get(str(scene_id)) or {}
+    return metadata if isinstance(metadata, dict) else {}
+
+
+def _scene_label(scene_id: str, scene_metadata: dict | None = None) -> str:
+    label = _localized_label("scene_time", scene_id)
+    title = str(_scene_metadata(scene_metadata, str(scene_id)).get("scene_title", "") or "").strip()
+    if title and title.casefold() != label.casefold():
+        return f"{label} – {title}"
+    return label
+
+
+def _scene_topic(scene_id: str, scene_metadata: dict | None = None) -> str:
+    return str(_scene_metadata(scene_metadata, str(scene_id)).get("scene_topic", "") or "").strip()
+
+
 def _bool_text(value: bool) -> str:
     return tr("bool_yes") if bool(value) else tr("bool_no")
 
@@ -103,7 +123,7 @@ def _localized_mode(mode: str) -> str:
     return str(mode)
 
 
-def _section_lines(title: str, counter: Counter | dict, top_n: int = 10, kind: str | None = None) -> list[str]:
+def _section_lines(title: str, counter: Counter | dict, top_n: int = 10, kind: str | None = None, scene_metadata: dict | None = None) -> list[str]:
     normalized = _normalize_counter(counter) if kind in {"typology", "discourse", "representation", "audio_source", "professional_annotation", "scene_time"} else counter
     if kind == "scene_time":
         def scene_order(item):
@@ -119,13 +139,17 @@ def _section_lines(title: str, counter: Counter | dict, top_n: int = 10, kind: s
         lines.append(f"- {tr('stats_no_data')}")
         return lines
     for key, value in items:
-        label = _localized_label(kind, key) if kind else key
+        label = _scene_label(str(key), scene_metadata) if kind == "scene_time" else (_localized_label(kind, key) if kind else key)
         suffix = " s" if kind == "scene_time" else ""
         lines.append(f"- {label}: {value}{suffix}")
+        if kind == "scene_time":
+            topic = _scene_topic(str(key), scene_metadata)
+            if topic:
+                lines.append(f"  {ui('Topic', 'Tema')}: {topic}")
     return lines
 
 
-def _scene_interaction_lines(scene_interactions: dict | None) -> list[str]:
+def _scene_interaction_lines(scene_interactions: dict | None, scene_metadata: dict | None = None) -> list[str]:
     title = ui("Interactions by scene", "Interacciones por escena")
     lines = [title]
     if not scene_interactions:
@@ -136,7 +160,10 @@ def _scene_interaction_lines(scene_interactions: dict | None) -> list[str]:
         return (0, int(match.group(1))) if match else (1, str(scene_id).casefold())
 
     for scene_id in sorted(scene_interactions, key=scene_order):
-        lines.append(f"- {_localized_label('scene_time', scene_id)}")
+        lines.append(f"- {_scene_label(str(scene_id), scene_metadata)}")
+        topic = _scene_topic(str(scene_id), scene_metadata)
+        if topic:
+            lines.append(f"  {ui('Topic', 'Tema')}: {topic}")
         for category, count in (scene_interactions.get(scene_id) or {}).items():
             lines.append(f"  - {_localized_label('scene_interaction', category)}: {count}")
     return lines
@@ -183,18 +210,25 @@ def _block(title: str, items: list[str]) -> list[str]:
     return [title, *items, ""]
 
 
-def _format_stats(project_name, current_scene_index, total_scenes, rows, cols, mode, research_enabled, user_name, session_type, is_anonymous, session_counters, word_counter, key_counter, system_action_counter, pressed_element_counter, representation_counter, typology_counter, function_counter, audio_source_counter, scene_dwell_counter, professional_annotation_counter=None, hotspot_counter=None, scene_interactions=None) -> str:
+def _format_stats(project_name, current_scene_index, total_scenes, rows, cols, mode, research_enabled, user_name, session_type, is_anonymous, session_counters, word_counter, key_counter, system_action_counter, pressed_element_counter, representation_counter, typology_counter, function_counter, audio_source_counter, scene_dwell_counter, professional_annotation_counter=None, hotspot_counter=None, scene_interactions=None, current_scene_title: str = "", current_scene_topic: str = "", scene_metadata: dict | None = None) -> str:
     lines = []
-    lines.extend(_block(ui("Session Data", "Datos de la sesión"), [
+    session_data = [
         tr("stats_project", project=project_name),
         tr("stats_scene", current=current_scene_index + 1, total=total_scenes),
+    ]
+    if str(current_scene_title or "").strip():
+        session_data.append(f"{ui('Current scene title', 'Título de la escena actual')}: {current_scene_title}")
+    if str(current_scene_topic or "").strip():
+        session_data.append(f"{ui('Current scene topic', 'Tema de la escena actual')}: {current_scene_topic}")
+    session_data.extend([
         tr("stats_grid", rows=rows, cols=cols),
         tr("stats_mode", mode=_localized_mode(mode)),
         tr("stats_research", value=_bool_text(research_enabled)),
         tr("stats_session_type", value=tr("session_participant") if str(session_type) == "participant" else tr("session_test")),
         tr("stats_anonymous", value=_bool_text(is_anonymous)),
         tr("stats_user", value=user_name or "-"),
-    ]))
+    ])
+    lines.extend(_block(ui("Session Data", "Datos de la sesión"), session_data))
     lines.extend(_block(ui("General Summary", "Resumen general"), [
         f"- {tr('stats_total_time')}: {session_counters.get('session_elapsed_s', 0)}",
         f"- {tr('stats_key_presses')}: {session_counters.get('total_key_presses', 0)}",
@@ -240,9 +274,9 @@ def _format_stats(project_name, current_scene_index, total_scenes, rows, cols, m
     ):
         lines.extend(section)
         lines.append("")
-    lines.extend(_section_lines(tr("stats_scene_time"), scene_dwell_counter, kind="scene_time"))
+    lines.extend(_section_lines(tr("stats_scene_time"), scene_dwell_counter, kind="scene_time", scene_metadata=scene_metadata))
     lines.append("")
-    lines.extend(_scene_interaction_lines(scene_interactions))
+    lines.extend(_scene_interaction_lines(scene_interactions, scene_metadata=scene_metadata))
     return "\n".join(lines).strip()
 
 

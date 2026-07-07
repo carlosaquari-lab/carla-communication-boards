@@ -115,6 +115,8 @@ class ResearchWorkflowService:
         return {
             "project_name": project_name,
             "current_scene_index": current_scene_index,
+            "current_scene_title": self.research.current_scene_title,
+            "current_scene_topic": self.research.current_scene_topic,
             "total_scenes": total_scenes,
             "rows": rows,
             "cols": cols,
@@ -135,6 +137,7 @@ class ResearchWorkflowService:
             "audio_source_counter": self.research.audio_source_counter,
             "scene_dwell_counter": self.research._scene_dwell_counter,
             "scene_interactions": self.research._scene_interactions_snapshot(),
+            "scene_metadata": self.research.scene_metadata_snapshot(),
             "professional_annotation_counter": self.professional_annotation_counter(),
         }
 
@@ -153,6 +156,8 @@ class ResearchWorkflowService:
             parent,
             project_name=project_name,
             current_scene_index=current_scene_index,
+            current_scene_title=self.research.current_scene_title,
+            current_scene_topic=self.research.current_scene_topic,
             total_scenes=total_scenes,
             rows=rows,
             cols=cols,
@@ -173,6 +178,7 @@ class ResearchWorkflowService:
             audio_source_counter=self.research.audio_source_counter,
             scene_dwell_counter=self.research._scene_dwell_counter,
             scene_interactions=self.research._scene_interactions_snapshot(),
+            scene_metadata=self.research.scene_metadata_snapshot(),
             professional_annotation_counter=self.professional_annotation_counter(),
         )
 

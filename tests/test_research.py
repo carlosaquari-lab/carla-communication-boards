@@ -19,6 +19,7 @@ def test_research_logger_writes_event_files_without_tkinter(tmp_path):
         project_title="TEST",
         scene_id="scene_1",
         scene_title="Escena 1",
+        scene_topic="Higiene de manos",
         scene_index=0,
     )
     logger.set_enabled(True)
@@ -44,6 +45,26 @@ def test_research_logger_writes_event_files_without_tkinter(tmp_path):
     assert rows[0]["key_raw"] == "AGUA"
     assert rows[0]["key_type"] == "story_cell"
     assert rows[0]["project_title"] == "TEST"
+    assert rows[0]["scene_topic"] == "Higiene de manos"
+    assert "user_id" not in rows[0]
+    assert "user_name" not in rows[0]
+
+    with logger.global_log_path.open("r", encoding="utf-8", newline="") as fh:
+        global_rows = list(csv.DictReader(fh))
+
+    assert global_rows[0]["scene_title"] == "Escena 1"
+    assert global_rows[0]["scene_topic"] == "Higiene de manos"
+
+    logger.write_session_summary(reason="test")
+
+    with logger.session_summary_path.open("r", encoding="utf-8", newline="") as fh:
+        summary_rows = list(csv.DictReader(fh))
+
+    assert summary_rows[0]["current_scene_topic"] == "Higiene de manos"
+
+    payload = json.loads((tmp_path / f"session_summary_{logger.session_id}.json").read_text(encoding="utf-8"))
+    assert payload["current_scene"]["scene_topic"] == "Higiene de manos"
+    assert payload["visited_scenes"][0]["scene_topic"] == "Higiene de manos"
 
 
 def test_research_logger_counts_cells_and_hotspots_separately(tmp_path):

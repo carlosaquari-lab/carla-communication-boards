@@ -55,6 +55,7 @@ class SessionService:
             "project_title": project.project_name,
             "scene_id": str(current_scene.id),
             "scene_title": current_scene.title,
+            "scene_topic": getattr(current_scene, "scene_topic", ""),
             "scene_index": current_scene_index,
         }
 

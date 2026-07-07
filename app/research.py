@@ -62,6 +62,7 @@ class ResearchLogger:
         self.current_project_title = ""
         self.current_scene_id = ""
         self.current_scene_title = ""
+        self.current_scene_topic = ""
         self.current_scene_index = 0
         self.current_text = ""
         self.session_type = "test"
@@ -79,6 +80,8 @@ class ResearchLogger:
         self._scene_dwell_counter = Counter()
         self.scene_interaction_counter = {}
         self._visited_scenes = set()
+        self._scene_titles = {}
+        self._scene_topics = {}
         self._last_persistence_issue = None
         self._last_persistence_success = None
 
@@ -156,10 +159,14 @@ class ResearchLogger:
         self._scene_dwell_counter = Counter()
         self.scene_interaction_counter = {}
         self._visited_scenes = set()
+        self._scene_titles = {}
+        self._scene_topics = {}
         self._last_persistence_issue = None
         self._last_persistence_success = None
         if self.current_scene_id:
             self._visited_scenes.add(self.current_scene_id)
+            self._scene_titles[self.current_scene_id] = self.current_scene_title
+            self._scene_topics[self.current_scene_id] = self.current_scene_topic
         self._ensure_session_files()
         self._last_summary_write_ts = 0.0
         self._last_summary_autosave_ts = 0.0
@@ -259,6 +266,20 @@ class ResearchLogger:
             if counter
         }
 
+    def scene_metadata_snapshot(self) -> dict[str, dict[str, str]]:
+        scene_ids = set(self._visited_scenes)
+        scene_ids.update(self._scene_dwell_counter.keys())
+        scene_ids.update(self.scene_interaction_counter.keys())
+        if self.current_scene_id:
+            scene_ids.add(self.current_scene_id)
+        return {
+            str(scene_id): {
+                "scene_title": str(self._scene_titles.get(scene_id, "") or ""),
+                "scene_topic": str(self._scene_topics.get(scene_id, "") or ""),
+            }
+            for scene_id in scene_ids
+        }
+
     def _register_scene_interaction(self, action: str, key_type: str = "") -> None:
         if not self.current_scene_id:
             return
@@ -292,6 +313,7 @@ class ResearchLogger:
         project_title: str | None = None,
         scene_id: str | None = None,
         scene_title: str | None = None,
+        scene_topic: str | None = None,
         scene_index: int | None = None,
     ) -> None:
         if mode:
@@ -315,6 +337,11 @@ class ResearchLogger:
             self._scene_dwell_counter.setdefault(self.current_scene_id, 0.0)
         if scene_title is not None:
             self.current_scene_title = str(scene_title)
+        if scene_topic is not None:
+            self.current_scene_topic = str(scene_topic)
+        if self.current_scene_id:
+            self._scene_titles[self.current_scene_id] = self.current_scene_title
+            self._scene_topics[self.current_scene_id] = self.current_scene_topic
         if scene_index is not None:
             try:
                 self.current_scene_index = int(scene_index)
@@ -458,6 +485,7 @@ class ResearchLogger:
         project_title: str = "",
         scene_id: str = "",
         scene_title: str = "",
+        scene_topic: str = "",
         scene_index: int | str | None = None,
         audio_source: str = "",
         **_extra,
@@ -474,16 +502,26 @@ class ResearchLogger:
             self.current_project_title = project_title
         if scene_id:
             if str(scene_id) != str(self.current_scene_id):
-                self.set_session_context(scene_id=str(scene_id), scene_title=scene_title or self.current_scene_title, scene_index=scene_index if scene_index is not None else self.current_scene_index)
+                self.set_session_context(
+                    scene_id=str(scene_id),
+                    scene_title=scene_title or self.current_scene_title,
+                    scene_topic=scene_topic if scene_topic is not None else self.current_scene_topic,
+                    scene_index=scene_index if scene_index is not None else self.current_scene_index,
+                )
             else:
                 self.current_scene_id = str(scene_id)
         if scene_title:
             self.current_scene_title = str(scene_title)
+        if scene_topic:
+            self.current_scene_topic = str(scene_topic)
         if scene_index is not None:
             try:
                 self.current_scene_index = int(scene_index)
             except Exception:
                 pass
+        if self.current_scene_id:
+            self._scene_titles[self.current_scene_id] = self.current_scene_title
+            self._scene_topics[self.current_scene_id] = self.current_scene_topic
 
         key_typology = self._normalize_category_value(key_typology)
         discourse_function = self._normalize_category_value(discourse_function)
@@ -511,6 +549,7 @@ class ResearchLogger:
                 self.session_start_mode,
                 self.current_scene_id,
                 self.current_scene_title,
+                self.current_scene_topic,
                 self.current_scene_index,
                 audio_source,
                 elapsed_seconds,
@@ -690,6 +729,8 @@ class ResearchLogger:
         final_text_len_chars = len(final_text)
         final_text_len_tokens = len([t for t in str(final_text).split() if t])
         scene_dwell_snapshot = self._scene_dwell_snapshot()
+        scene_interactions_snapshot = self._scene_interactions_snapshot()
+        scene_metadata_snapshot = self.scene_metadata_snapshot()
         unique_scenes_visited = len(scene_dwell_snapshot)
 
         row = [
@@ -709,12 +750,23 @@ class ResearchLogger:
             final_text_len_chars,
             final_text_len_tokens,
             unique_scenes_visited,
+            self.current_scene_topic,
             self.session_counters.get("total_scene_changes", 0),
             *[self.session_counters[k] for k in self._empty_counters().keys()],
         ]
         json_path = self.logs_dir / f"session_summary_{self.session_id}.json"
         top_words = [] if self._should_redact_free_text() else self.word_counter.most_common(50)
         top_keys = [] if self._should_redact_free_text() else self.key_counter.most_common(50)
+        visited_scenes = [
+            {
+                "scene_id": scene_id,
+                "scene_title": scene_metadata_snapshot.get(scene_id, {}).get("scene_title", ""),
+                "scene_topic": scene_metadata_snapshot.get(scene_id, {}).get("scene_topic", ""),
+                "dwell_seconds": scene_dwell_snapshot.get(scene_id, 0.0),
+                "interactions": scene_interactions_snapshot.get(scene_id, {}),
+            }
+            for scene_id in sorted(scene_metadata_snapshot)
+        ]
         payload = {
             "timestamp": now,
             "session_id": self.session_id,
@@ -736,6 +788,7 @@ class ResearchLogger:
             "current_scene": {
                 "scene_id": self.current_scene_id,
                 "scene_title": self.current_scene_title,
+                "scene_topic": self.current_scene_topic,
                 "scene_index": self.current_scene_index,
             },
             "final_text": final_text,
@@ -743,7 +796,8 @@ class ResearchLogger:
             "final_text_len_tokens": final_text_len_tokens,
             "unique_scenes_visited": unique_scenes_visited,
             "scene_dwell_seconds": scene_dwell_snapshot,
-            "scene_interactions": self._scene_interactions_snapshot(),
+            "scene_interactions": scene_interactions_snapshot,
+            "visited_scenes": visited_scenes,
             "counters": dict(self.session_counters),
             "audio_sources": dict(self.audio_source_counter),
             "top_words": top_words,
@@ -807,6 +861,7 @@ class ResearchLogger:
             "project_title": self.current_project_title,
             "scene_id": self.current_scene_id,
             "scene_title": self.current_scene_title,
+            "scene_topic": self.current_scene_topic,
             "scene_index": self.current_scene_index,
             "logs_dir": self.logs_dir,
             "global_log_path": self.global_log_path,
@@ -846,6 +901,7 @@ class ResearchLogger:
             project_title=self.current_project_title,
             scene_id=self.current_scene_id,
             scene_title=self.current_scene_title,
+            scene_topic=self.current_scene_topic,
             scene_index=self.current_scene_index,
         )
         json_path = None
@@ -885,6 +941,8 @@ class ResearchLogger:
                     row["project_title"] = self._stable_hash(row.get("project_title", ""), "project_")
                     row["scene_id"] = self._stable_hash(row.get("scene_id", ""), "scene_")
                     row["scene_title"] = self._stable_hash(row.get("scene_title", ""), "scene_")
+                    if "scene_topic" in row:
+                        row["scene_topic"] = self._stable_hash(row.get("scene_topic", ""), "topic_")
                     if "text_inserted" in row:
                         row["text_inserted"] = ""
                     writer.writerow(row)
@@ -901,6 +959,8 @@ class ResearchLogger:
                     row["project_title"] = self._stable_hash(row.get("project_title", ""), "project_")
                     row["scene_id"] = self._stable_hash(row.get("scene_id", ""), "scene_")
                     row["scene_title"] = self._stable_hash(row.get("scene_title", ""), "scene_")
+                    if "scene_topic" in row:
+                        row["scene_topic"] = self._stable_hash(row.get("scene_topic", ""), "topic_")
                     row["user_id"] = self._stable_hash(row.get("user_id", ""), "user_")
                     row["user_name"] = ""
                     if "text_inserted" in row:
@@ -917,6 +977,8 @@ class ResearchLogger:
                 for row in reader:
                     row["session_id"] = self._stable_hash(row.get("session_id", ""), "session_")
                     row["project_title"] = self._stable_hash(row.get("project_title", ""), "project_")
+                    if "current_scene_topic" in row:
+                        row["current_scene_topic"] = self._stable_hash(row.get("current_scene_topic", ""), "topic_")
                     row["user_id"] = self._stable_hash(row.get("user_id", ""), "user_")
                     row["user_name"] = ""
                     if "final_text" in row:
@@ -947,6 +1009,15 @@ class ResearchLogger:
         if isinstance(current_scene, dict):
             current_scene["scene_id"] = self._stable_hash(current_scene.get("scene_id", ""), "scene_")
             current_scene["scene_title"] = self._stable_hash(current_scene.get("scene_title", ""), "scene_")
+            current_scene["scene_topic"] = self._stable_hash(current_scene.get("scene_topic", ""), "topic_")
+        visited_scenes = payload.get("visited_scenes") or []
+        if isinstance(visited_scenes, list):
+            for scene in visited_scenes:
+                if not isinstance(scene, dict):
+                    continue
+                scene["scene_id"] = self._stable_hash(scene.get("scene_id", ""), "scene_")
+                scene["scene_title"] = self._stable_hash(scene.get("scene_title", ""), "scene_")
+                scene["scene_topic"] = self._stable_hash(scene.get("scene_topic", ""), "topic_")
         dwell = payload.get("scene_dwell_seconds") or {}
         if isinstance(dwell, dict):
             payload["scene_dwell_seconds"] = {

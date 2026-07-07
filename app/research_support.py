@@ -29,6 +29,7 @@ def summary_header(counter_keys: Iterable[str]) -> list[str]:
         "final_text_len_chars",
         "final_text_len_tokens",
         "unique_scenes_visited",
+        "current_scene_topic",
         "scene_changes",
         *list(counter_keys),
     ]
@@ -52,6 +53,7 @@ def global_log_header() -> list[str]:
         "mode",
         "scene_id",
         "scene_title",
+        "scene_topic",
         "scene_index",
         "audio_source",
         "elapsed_seconds",
@@ -80,6 +82,7 @@ def session_events_header() -> list[str]:
         "mode",
         "scene_id",
         "scene_title",
+        "scene_topic",
         "scene_index",
         "audio_source",
         "elapsed_seconds",
