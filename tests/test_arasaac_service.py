@@ -47,7 +47,7 @@ def test_download_rejects_unapproved_urls(service, monkeypatch, url):
     def unexpected_urlopen(*args, **kwargs):
         raise AssertionError("urlopen must not be called for an unapproved URL")
 
-    monkeypatch.setattr(arasaac_service.urllib.request, "urlopen", unexpected_urlopen)
+    monkeypatch.setattr(service._opener, "open", unexpected_urlopen)
 
     with pytest.raises(ArasaacServiceError, match="approved host") as exc_info:
         service._download_image(url)
@@ -57,7 +57,7 @@ def test_download_rejects_unapproved_urls(service, monkeypatch, url):
 
 def test_download_rejects_redirect_to_unapproved_host(service, monkeypatch):
     response = FakeResponse(b"data", url="https://example.org/pictogram.png")
-    monkeypatch.setattr(arasaac_service.urllib.request, "urlopen", lambda *args, **kwargs: response)
+    monkeypatch.setattr(service._opener, "open", lambda *args, **kwargs: response)
 
     with pytest.raises(ArasaacServiceError, match="approved host") as exc_info:
         service._download_image("https://static.arasaac.org/pictograms/1/1_300.png")
@@ -67,7 +67,7 @@ def test_download_rejects_redirect_to_unapproved_host(service, monkeypatch):
 
 def test_download_rejects_oversized_response(service, monkeypatch):
     response = FakeResponse(b"x" * (MAX_IMAGE_RESPONSE_BYTES + 1))
-    monkeypatch.setattr(arasaac_service.urllib.request, "urlopen", lambda *args, **kwargs: response)
+    monkeypatch.setattr(service._opener, "open", lambda *args, **kwargs: response)
 
     with pytest.raises(ArasaacServiceError, match="exceeds") as exc_info:
         service._download_image("https://static.arasaac.org/pictograms/1/1_300.png")
@@ -79,7 +79,7 @@ def test_download_accepts_valid_png(service, monkeypatch):
     buffer = BytesIO()
     Image.new("RGB", (2, 2), "white").save(buffer, format="PNG")
     response = FakeResponse(buffer.getvalue())
-    monkeypatch.setattr(arasaac_service.urllib.request, "urlopen", lambda *args, **kwargs: response)
+    monkeypatch.setattr(service._opener, "open", lambda *args, **kwargs: response)
 
     image = service._download_image("https://static.arasaac.org/pictograms/1/1_300.png")
 
