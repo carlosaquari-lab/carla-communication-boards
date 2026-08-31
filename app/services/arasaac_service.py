@@ -41,12 +41,22 @@ class ArasaacServiceError(Exception):
         self.cause = cause
 
 
+class _ArasaacRedirectHandler(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        ArasaacService._validate_url(newurl)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
 class ArasaacService:
     def __init__(self, timeout: float = 12.0):
         self.timeout = timeout
         self.cache_dir = Path(config.DATA_DIR) / 'arasaac_cache'
         self.cache_dir.mkdir(parents=True, exist_ok=True)
         self._ssl_context = ssl.create_default_context()
+        self._opener = urllib.request.build_opener(
+            urllib.request.HTTPSHandler(context=self._ssl_context),
+            _ArasaacRedirectHandler(),
+        )
 
     def search_pictograms(self, query: str, language: str = 'es', limit: int = DEFAULT_RESULT_LIMIT) -> List[ArasaacResult]:
         query = (query or '').strip()
@@ -57,7 +67,7 @@ class ArasaacService:
         self._validate_url(url)
         try:
             # The requested URL and any redirect are restricted to trusted HTTPS hosts.
-            with urllib.request.urlopen(url, timeout=self.timeout, context=self._ssl_context) as response:  # nosec B310
+            with self._opener.open(url, timeout=self.timeout) as response:
                 self._validate_url(response.geturl())
                 raw_payload = self._read_limited(response, MAX_API_RESPONSE_BYTES).decode('utf-8')
             payload = json.loads(raw_payload)
@@ -138,7 +148,7 @@ class ArasaacService:
         self._validate_url(url)
         try:
             # The requested URL and any redirect are restricted to trusted HTTPS hosts.
-            with urllib.request.urlopen(url, timeout=self.timeout, context=self._ssl_context) as response:  # nosec B310
+            with self._opener.open(url, timeout=self.timeout) as response:
                 self._validate_url(response.geturl())
                 content = self._read_limited(response, MAX_IMAGE_RESPONSE_BYTES)
         except ArasaacServiceError:
