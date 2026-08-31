@@ -42,7 +42,6 @@ class AudioManager:
     def __init__(self) -> None:
         self._tts_rate = 160
         self._lock = threading.RLock()
-        self._tts_process: Optional[subprocess.Popen] = None
         self._tts_generation = 0
         self._mci_alias: Optional[str] = None
         self._mci_available = platform.system().lower().startswith("win")
@@ -98,25 +97,10 @@ class AudioManager:
     def stop(self) -> None:
         with self._lock:
             self._tts_generation += 1
-            active_proc = self._tts_process
-            self._tts_process = None
             active_alias = self._mci_alias
             self._mci_alias = None
 
         self._clear_pending_tts()
-
-        try:
-            if active_proc is not None and active_proc.poll() is None:
-                active_proc.terminate()
-                try:
-                    active_proc.wait(timeout=1.0)
-                except Exception:
-                    try:
-                        active_proc.kill()
-                    except Exception:
-                        pass
-        except Exception:
-            pass
 
         if active_alias:
             try:
@@ -154,10 +138,6 @@ class AudioManager:
         if (lang or "es").lower() == "en":
             return ["zira", "david", "hazel", "english", "en-us", "en-gb", "409"]
         return ["helena", "sabina", "spanish", "es-es", "es-mx", "c0a", "40a"]
-
-    def _powershell_voice_filter(self) -> str:
-        parts = [kw.replace("'", "''") for kw in self._preferred_voice_keywords()]
-        return " or ".join([f"$d -match '{kw}'" for kw in parts])
 
     def _select_best_pyttsx3_voice(self, engine) -> None:
         try:
@@ -206,81 +186,49 @@ class AudioManager:
         except Exception:
             pass
 
-    def _run_powershell_tts(self, text: str, generation: int, system_speech: bool = False) -> bool:
+    def _run_sapi_tts(self, text: str, generation: int) -> bool:
         if not platform.system().lower().startswith("win"):
             return False
         if not self._generation_is_current(generation):
             return False
-
-        proc: Optional[subprocess.Popen] = None
+        initialized = False
+        voice = None
+        voices = None
+        candidate = None
         try:
-            escaped = text.replace("'", "''")
-            voice_filter = self._powershell_voice_filter()
-            if not system_speech:
-                command = (
-                    "$voice = New-Object -ComObject SAPI.SpVoice; "
-                    "$voices = @($voice.GetVoices()); "
-                    "$target = $null; "
-                    "foreach ($v in $voices) { "
-                    "  $d = ($v.GetDescription() + ' ' + $v.Id); "
-                    f"  if ({voice_filter}) {{ $target = $v; break }} "
-                    "}; "
-                    "if ($target -ne $null) { $voice.Voice = $target }; "
-                    f"[void]$voice.Speak('{escaped}')"
-                )
-            else:
-                command = (
-                    "Add-Type -AssemblyName System.Speech; "
-                    "$speak = New-Object System.Speech.Synthesis.SpeechSynthesizer; "
-                    "$voices = @($speak.GetInstalledVoices()); "
-                    "$target = $null; "
-                    "foreach ($v in $voices) { "
-                    "  $d = ($v.VoiceInfo.Name + ' ' + $v.VoiceInfo.Culture + ' ' + $v.VoiceInfo.Id); "
-                    f"  if ({voice_filter}) {{ $target = $v; break }} "
-                    "}; "
-                    "if ($target -ne $null) { $speak.SelectVoice($target.VoiceInfo.Name) }; "
-                    f"$speak.Rate = 0; $speak.Speak('{escaped}')"
-                )
-            cmd = [
-                "powershell.exe",
-                "-NoProfile",
-                "-ExecutionPolicy",
-                "Bypass",
-                "-STA",
-                "-Command",
-                command,
-            ]
-            startupinfo = None
-            creationflags = 0
-            if hasattr(subprocess, "STARTUPINFO"):
-                startupinfo = subprocess.STARTUPINFO()
-                startupinfo.dwFlags |= subprocess.STARTF_USESHOWWINDOW
-            if hasattr(subprocess, "CREATE_NO_WINDOW"):
-                creationflags = subprocess.CREATE_NO_WINDOW
+            # comtypes is already a Windows dependency of pyttsx3.
+            from comtypes import CoInitialize, CoUninitialize
+            from comtypes.client import CreateObject
 
-            proc = subprocess.Popen(
-                cmd,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-                startupinfo=startupinfo,
-                creationflags=creationflags,
-            )
-            with self._lock:
-                if generation != self._tts_generation:
-                    try:
-                        proc.terminate()
-                    except Exception:
-                        pass
+            CoInitialize()
+            initialized = True
+            voice = CreateObject("SAPI.SpVoice", dynamic=True)
+            voices = voice.GetVoices()
+            keywords = self._preferred_voice_keywords()
+            for index in range(voices.Count):
+                candidate = voices.Item(index)
+                description = (candidate.GetDescription() + " " + candidate.Id).lower()
+                if any(keyword in description for keyword in keywords):
+                    voice.Voice = candidate
+                    break
+            if not self._generation_is_current(generation):
+                return False
+            # SVSFlagsAsync | SVSFIsNotXML: user text is data, never script/XML.
+            voice.Speak(text, 1 | 16)
+            deadline = time.monotonic() + 60
+            while not voice.WaitUntilDone(50):
+                if not self._generation_is_current(generation) or time.monotonic() >= deadline:
+                    voice.Speak("", 1 | 2)  # SVSFPurgeBeforeSpeak
                     return False
-                self._tts_process = proc
-            proc.wait(timeout=60)
-            return self._generation_is_current(generation) and proc.returncode == 0
+            return self._generation_is_current(generation)
         except Exception:
             return False
         finally:
-            with self._lock:
-                if self._tts_process is proc:
-                    self._tts_process = None
+            candidate = None
+            voices = None
+            voice = None
+            if initialized:
+                CoUninitialize()
 
     def _run_pyttsx3_tts(self, text: str, generation: int) -> bool:
         if not self._generation_is_current(generation):
@@ -312,11 +260,7 @@ class AudioManager:
             return True
         if not self._generation_is_current(generation):
             return False
-        if system_is_windows and self._run_powershell_tts(text, generation, system_speech=False):
-            return True
-        if not self._generation_is_current(generation):
-            return False
-        if system_is_windows and self._run_powershell_tts(text, generation, system_speech=True):
+        if system_is_windows and self._run_sapi_tts(text, generation):
             return True
         return False
 
