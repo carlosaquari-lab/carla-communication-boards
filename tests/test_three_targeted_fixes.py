@@ -1,6 +1,7 @@
 import csv
 from datetime import datetime
 import inspect
+import json
 from types import SimpleNamespace
 
 from PIL import Image
@@ -132,3 +133,39 @@ def test_event_mark_timestamp_and_action_survive_csv_export(tmp_path):
     assert row["timestamp"] == "2026-01-02T03:04:05"
     assert row["action"] == "correct_response"
     assert row["text_inserted"] == ""
+
+
+def test_anonymized_json_removes_quick_phrase_text_but_keeps_count(tmp_path):
+    logger = ResearchLogger(str(tmp_path))
+    source = tmp_path / "session_summary_private.json"
+    exported = tmp_path / "anonymized.json"
+    source.write_text(
+        '{"session_id":"s1","quick_phrase_count":7,'
+        '"top_quick_phrases":[["I need water",2],["Help",3]]}',
+        encoding="utf-8",
+    )
+
+    assert logger._sanitize_json_summary_file(str(source), str(exported))
+    payload = json.loads(exported.read_text(encoding="utf-8"))
+    assert "top_quick_phrases" not in payload
+    assert payload["quick_phrase_count"] == 7
+    assert "I need water" not in exported.read_text(encoding="utf-8")
+    assert "Help" not in exported.read_text(encoding="utf-8")
+
+
+def test_csv_migration_backs_up_unknown_columns_outside_exported_files(tmp_path):
+    logger = ResearchLogger(str(tmp_path))
+    path = tmp_path / "events_legacy.csv"
+    original = b"timestamp,action,private_legacy_note\n2026-01-02T03:04:05,turn,keep intact\n"
+    path.write_bytes(original)
+
+    ensure_csv_header(path, ["timestamp", "action", "schema_version"])
+
+    backups = list((tmp_path / ".csv_migration_backups").glob("events_legacy.csv.*.bak"))
+    assert len(backups) == 1
+    assert backups[0].read_bytes() == original
+
+    export_dir = logger.export_anonymized_dataset()
+    exported_names = {item.name for item in export_dir.iterdir()}
+    assert backups[0].name not in exported_names
+    assert not any(name.endswith(".bak") for name in exported_names)

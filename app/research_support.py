@@ -2,9 +2,11 @@ from __future__ import annotations
 
 import csv
 import json
+import shutil
 from pathlib import Path
 from collections import Counter
 from typing import Iterable
+from uuid import uuid4
 
 
 def _as_path(path: str | Path) -> Path:
@@ -111,6 +113,13 @@ def ensure_csv_header(path: str | Path, header: list[str]) -> None:
 
     if existing_header == header:
         return
+
+    unknown_columns = [name for name in existing_header if name not in header]
+    if unknown_columns:
+        backup_dir = path.parent / '.csv_migration_backups'
+        backup_dir.mkdir(parents=True, exist_ok=True)
+        backup_path = backup_dir / f"{path.name}.{uuid4().hex}.bak"
+        shutil.copy2(path, backup_path)
 
     # Migrate compatible legacy CSVs by column name. Existing values are
     # retained and newly introduced columns are left empty.

@@ -809,6 +809,7 @@ class ResearchLogger:
             "counters": dict(self.session_counters),
             "audio_sources": dict(self.audio_source_counter),
             "top_words": top_words,
+            "quick_phrase_count": sum(self.quick_phrase_counter.values()),
             "top_quick_phrases": self.quick_phrase_counter.most_common(50),
             "top_keys": top_keys,
             "top_hotspots": self.hotspot_counter.most_common(50),
@@ -1013,6 +1014,18 @@ class ResearchLogger:
         payload["final_text"] = ""
         payload["final_text_len_chars"] = 0
         payload["final_text_len_tokens"] = 0
+        top_quick_phrases = payload.pop("top_quick_phrases", [])
+        try:
+            quick_phrase_count = int(payload.get("quick_phrase_count", 0))
+        except (TypeError, ValueError):
+            quick_phrase_count = 0
+        if "quick_phrase_count" not in payload and isinstance(top_quick_phrases, list):
+            for item in top_quick_phrases:
+                try:
+                    quick_phrase_count += int(item[1])
+                except (IndexError, TypeError, ValueError):
+                    continue
+        payload["quick_phrase_count"] = quick_phrase_count
         current_scene = payload.get("current_scene") or {}
         if isinstance(current_scene, dict):
             current_scene["scene_id"] = self._stable_hash(current_scene.get("scene_id", ""), "scene_")
