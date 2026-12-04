@@ -67,6 +67,25 @@ def test_research_logger_writes_event_files_without_tkinter(tmp_path):
     assert payload["visited_scenes"][0]["scene_topic"] == "Higiene de manos"
 
 
+def test_consecutive_sessions_write_rows_to_files_named_with_the_same_session_id(tmp_path):
+    for restart_method in ("reset_session", "start_new_session"):
+        logger = ResearchLogger(logs_dir=str(tmp_path / restart_method), schema_version="test-schema")
+        logger.set_enabled(True)
+        observed = []
+
+        for index in range(2):
+            getattr(logger, restart_method)()
+            logger.log_event(action="key_press", key_raw=f"KEY-{index}", key_type="story_cell")
+            with logger.session_events_path.open("r", encoding="utf-8", newline="") as handle:
+                row = next(csv.DictReader(handle))
+            observed.append((logger.session_id, logger.session_events_path.name, row["session_id"]))
+
+        assert observed[0][0] != observed[1][0]
+        for session_id, filename, row_session_id in observed:
+            assert filename == f"events_{session_id}.csv"
+            assert row_session_id == session_id
+
+
 def test_research_logger_counts_cells_and_hotspots_separately(tmp_path):
     logger = ResearchLogger(logs_dir=str(tmp_path), schema_version="test-schema")
     logger.set_enabled(True)

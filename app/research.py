@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 from datetime import datetime
 from collections import Counter
+from uuid import uuid4
 
 
 from app.research_support import (
@@ -57,6 +58,7 @@ class ResearchLogger:
         self.research_ever_enabled = False
         self.session_id = self._new_session_id()
         self.session_start_time = time.time()
+        self.session_start_iso = datetime.fromtimestamp(self.session_start_time).isoformat(timespec="seconds")
         self.session_start_mode = "Therapist"
         self.current_layout_file = "carla"
         self.current_project_title = ""
@@ -111,7 +113,9 @@ class ResearchLogger:
         return es if self.ui_language == "es" else en
 
     def _new_session_id(self) -> str:
-        return datetime.now().strftime("%Y%m%d_%H%M%S")
+        # Second-level identifiers collided when sessions were restarted in
+        # quick succession, merging event marks and overwriting summaries.
+        return f"{datetime.now().strftime('%Y%m%d_%H%M%S_%f')}_{uuid4().hex[:8]}"
 
     def _empty_counters(self) -> dict:
         return {
@@ -133,7 +137,9 @@ class ResearchLogger:
         preserved_session_type = getattr(self, "session_type", "test")
         preserved_is_anonymous = bool(getattr(self, "is_anonymous", True))
         self.session_id = self._new_session_id()
+        self.session_events_path = self.logs_dir / f"events_{self.session_id}.csv"
         self.session_start_time = time.time()
+        self.session_start_iso = datetime.fromtimestamp(self.session_start_time).isoformat(timespec="seconds")
         self._last_event_ts = self.session_start_time
         self._scene_enter_ts = self.session_start_time
         self._research_elapsed_accumulated = 0.0
@@ -389,8 +395,6 @@ class ResearchLogger:
                 self.write_session_summary(user_id="", user_name="", reason=reason)
             except Exception as exc:
                 self._record_persistence_issue("start_new_session_previous_summary", exc)
-        self.session_id = self._new_session_id()
-        self.session_events_path = self.logs_dir / f"events_{self.session_id}.csv"
         self.reset_session(new_mode=self.session_start_mode)
 
 
@@ -735,6 +739,8 @@ class ResearchLogger:
 
         row = [
             now,
+            self.session_start_iso,
+            now,
             self.session_id,
             self.schema_version,
             self.current_project_title,
@@ -769,6 +775,8 @@ class ResearchLogger:
         ]
         payload = {
             "timestamp": now,
+            "session_start": self.session_start_iso,
+            "session_end": now,
             "session_id": self.session_id,
             "schema_version": self.schema_version,
             "app_name": self.app_name,
@@ -801,6 +809,7 @@ class ResearchLogger:
             "counters": dict(self.session_counters),
             "audio_sources": dict(self.audio_source_counter),
             "top_words": top_words,
+            "quick_phrase_count": sum(self.quick_phrase_counter.values()),
             "top_quick_phrases": self.quick_phrase_counter.most_common(50),
             "top_keys": top_keys,
             "top_hotspots": self.hotspot_counter.most_common(50),
@@ -816,7 +825,7 @@ class ResearchLogger:
     def _write_session_summary_csv(self, row: list[object]) -> None:
         upsert_csv_row(
             self.session_summary_path,
-            key_index=1,
+            key_index=3,
             key_value=self.session_id,
             row=row,
             header=self._summary_header(),
@@ -1005,6 +1014,18 @@ class ResearchLogger:
         payload["final_text"] = ""
         payload["final_text_len_chars"] = 0
         payload["final_text_len_tokens"] = 0
+        top_quick_phrases = payload.pop("top_quick_phrases", [])
+        try:
+            quick_phrase_count = int(payload.get("quick_phrase_count", 0))
+        except (TypeError, ValueError):
+            quick_phrase_count = 0
+        if "quick_phrase_count" not in payload and isinstance(top_quick_phrases, list):
+            for item in top_quick_phrases:
+                try:
+                    quick_phrase_count += int(item[1])
+                except (IndexError, TypeError, ValueError):
+                    continue
+        payload["quick_phrase_count"] = quick_phrase_count
         current_scene = payload.get("current_scene") or {}
         if isinstance(current_scene, dict):
             current_scene["scene_id"] = self._stable_hash(current_scene.get("scene_id", ""), "scene_")
