@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 from datetime import datetime
 from collections import Counter
+from uuid import uuid4
 
 
 from app.research_support import (
@@ -57,6 +58,7 @@ class ResearchLogger:
         self.research_ever_enabled = False
         self.session_id = self._new_session_id()
         self.session_start_time = time.time()
+        self.session_start_iso = datetime.fromtimestamp(self.session_start_time).isoformat(timespec="seconds")
         self.session_start_mode = "Therapist"
         self.current_layout_file = "carla"
         self.current_project_title = ""
@@ -111,7 +113,9 @@ class ResearchLogger:
         return es if self.ui_language == "es" else en
 
     def _new_session_id(self) -> str:
-        return datetime.now().strftime("%Y%m%d_%H%M%S")
+        # Second-level identifiers collided when sessions were restarted in
+        # quick succession, merging event marks and overwriting summaries.
+        return f"{datetime.now().strftime('%Y%m%d_%H%M%S_%f')}_{uuid4().hex[:8]}"
 
     def _empty_counters(self) -> dict:
         return {
@@ -134,6 +138,7 @@ class ResearchLogger:
         preserved_is_anonymous = bool(getattr(self, "is_anonymous", True))
         self.session_id = self._new_session_id()
         self.session_start_time = time.time()
+        self.session_start_iso = datetime.fromtimestamp(self.session_start_time).isoformat(timespec="seconds")
         self._last_event_ts = self.session_start_time
         self._scene_enter_ts = self.session_start_time
         self._research_elapsed_accumulated = 0.0
@@ -735,6 +740,8 @@ class ResearchLogger:
 
         row = [
             now,
+            self.session_start_iso,
+            now,
             self.session_id,
             self.schema_version,
             self.current_project_title,
@@ -769,6 +776,8 @@ class ResearchLogger:
         ]
         payload = {
             "timestamp": now,
+            "session_start": self.session_start_iso,
+            "session_end": now,
             "session_id": self.session_id,
             "schema_version": self.schema_version,
             "app_name": self.app_name,
@@ -816,7 +825,7 @@ class ResearchLogger:
     def _write_session_summary_csv(self, row: list[object]) -> None:
         upsert_csv_row(
             self.session_summary_path,
-            key_index=1,
+            key_index=3,
             key_value=self.session_id,
             row=row,
             header=self._summary_header(),

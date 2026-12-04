@@ -8,7 +8,7 @@ from PIL import Image, ImageTk
 
 from app import config
 from app.models import CellData
-from app.services.fitzgerald_service import background_for_cell
+from app.services.fitzgerald_service import background_for_cell, border_for_cell
 from app.services.image_service import fitted_image_for_cell
 from app.services.text_service import font_tuple, format_cell_text, normalize_style
 
@@ -28,7 +28,6 @@ class CellWidget(tk.Frame):
         self.grid_propagate(False)
         self.image_label = tk.Label(self, bg="white", bd=0)
         self.text_label = tk.Label(self, bg="white", justify="center", fg=config.CELL_TEXT_COLOR)
-        self.separator = tk.Frame(self, bg="#E1E1E1", height=1)
 
         self.rowconfigure(0, weight=88)
         self.rowconfigure(1, weight=0)
@@ -36,10 +35,9 @@ class CellWidget(tk.Frame):
         self.columnconfigure(0, weight=1)
 
         self.image_label.grid(row=0, column=0, sticky="nsew", padx=2, pady=(2, 1))
-        self.separator.grid(row=1, column=0, sticky="ew", padx=3)
         self.text_label.grid(row=2, column=0, sticky="nsew", padx=3, pady=(1, 3))
 
-        for widget in (self, self.image_label, self.text_label, self.separator):
+        for widget in (self, self.image_label, self.text_label):
             widget.bind("<Button-1>", self._handle_activate)
             widget.bind("<Double-Button-1>", self._handle_edit)
             widget.bind("<Button-3>", self._handle_edit)
@@ -50,6 +48,8 @@ class CellWidget(tk.Frame):
     def configure_cell(self, cell: CellData) -> None:
         self.cell = cell
         bg = self._resolve_bg(cell)
+        border_color, border_width = border_for_cell(cell)
+        self.configure(highlightbackground=border_color, highlightcolor=border_color, highlightthickness=border_width)
         for widget in (self, self.image_label, self.text_label):
             widget.configure(bg=bg)
 
@@ -82,17 +82,14 @@ class CellWidget(tk.Frame):
             self.text_label.configure(font=font, fg=config.CELL_TEXT_COLOR)
             self.image_label.grid()
             if style["visible"] and text:
-                self.separator.grid()
                 self.text_label.grid(row=2, column=0, sticky="nsew", padx=3, pady=(1, 3))
             else:
-                self.separator.grid_remove()
                 self.text_label.grid_remove()
                 self.rowconfigure(0, weight=100)
             self.rowconfigure(0, weight=88 if style["visible"] and text else 100)
             self.rowconfigure(2, weight=12 if style["visible"] and text else 0)
         else:
             self.image_label.grid_remove()
-            self.separator.grid_remove()
             self.text_label.grid(row=0, column=0, rowspan=3, sticky="nsew", padx=8, pady=8)
             self.text_label.configure(font=font_no_image, fg=config.CELL_TEXT_COLOR_NO_IMAGE)
             self.rowconfigure(0, weight=100)

@@ -14,6 +14,16 @@ def apply_typology_to_cell(cell: CellData) -> CellData:
 
 
 def background_for_cell(cell: CellData) -> str:
-    if cell.fitzgerald_enabled:
+    if cell.fitzgerald_enabled and not getattr(cell, "image_path", ""):
         return config.FITZGERALD_COLORS.get(cell.fitzgerald_category, config.FITZGERALD_COLORS["none"])
     return "white"
+
+
+def border_for_cell(cell: CellData) -> tuple[str, int]:
+    if cell.fitzgerald_enabled and getattr(cell, "image_path", ""):
+        color = config.FITZGERALD_BORDER_COLORS.get(
+            cell.fitzgerald_category,
+            config.FITZGERALD_BORDER_COLORS["none"],
+        )
+        return color, 4
+    return "#B5B5B5", 1

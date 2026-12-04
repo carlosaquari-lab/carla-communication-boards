@@ -15,8 +15,10 @@ def cell_render_preset(mode: str) -> tuple[float, float]:
 
 def fitted_image_for_cell(src: Image.Image, width: int, height: int, mode: str) -> Image.Image:
     margin_ratio, max_upscale = cell_render_preset(mode)
-    avail_w = max(int(width * (1.0 - margin_ratio * 2)), 48)
-    avail_h = max(int(height * (1.0 - margin_ratio * 2)), 48)
+    # Never render an image larger than the space allocated by Tk.  The old
+    # 48 px floor could make small grid cells crop an otherwise fitted image.
+    avail_w = max(1, min(int(width), int(width * (1.0 - margin_ratio * 2))))
+    avail_h = max(1, min(int(height), int(height * (1.0 - margin_ratio * 2))))
     image = src.copy()
     image.thumbnail((avail_w, avail_h), Image.LANCZOS)
     iw, ih = image.size

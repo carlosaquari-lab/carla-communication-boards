@@ -46,12 +46,22 @@ GRID_PRESET_LABELS = [f"{r}x{c}" for r, c in GRID_PRESETS]
 
 FITZGERALD_COLORS = {
     "none": "#F4F4F4",
-    "noun": "#FFF0A8",
-    "verb": "#CFE8A9",
-    "descriptor": "#9FD7F5",
-    "social": "#F8C7A8",
-    "misc": "#E7D5F8",
-    "question": "#FFD7E8",
+    "person": "#FCFD96",
+    "noun": "#FFDA89",
+    "verb": "#C7F3C6",
+    "descriptor": "#85B6F5",
+    "social": "#FECAE2",
+    "misc": "#FFFFFF",
+    "places": "#BC98F4",
+    "categories": "#D9B097",
+    "important": "#FF9788",
+}
+
+FITZGERALD_BORDER_COLORS = {
+    **FITZGERALD_COLORS,
+    # White miscellaneous backgrounds need the usual neutral cell border
+    # when an image is present, otherwise the border disappears visually.
+    "misc": "#B5B5B5",
 }
 
 MIN_CELL_IMAGE_SIZE = (48, 48)
@@ -75,14 +85,14 @@ CELL_TEXT_COLOR = "#303030"
 CELL_TEXT_COLOR_NO_IMAGE = "#222222"
 
 TYPOLOGY_TO_FITZGERALD = {
-    "pronouns_people_proper": "noun",
+    "pronouns_people_proper": "person",
     "noun": "noun",
     "verb": "verb",
     "descriptive_mod": "descriptor",
     "social_expressions": "social",
     "misc_function_words": "misc",
-    "places": "noun",
-    "important_neg_emergency": "question",
+    "places": "places",
+    "important_neg_emergency": "important",
     "other": "misc",
     "none": "none",
 }

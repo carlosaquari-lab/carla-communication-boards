@@ -14,6 +14,8 @@ def _as_path(path: str | Path) -> Path:
 def summary_header(counter_keys: Iterable[str]) -> list[str]:
     return [
         "timestamp",
+        "session_start",
+        "session_end",
         "session_id",
         "schema_version",
         "project_title",
@@ -94,17 +96,31 @@ def session_events_header() -> list[str]:
 def ensure_csv_header(path: str | Path, header: list[str]) -> None:
     path = _as_path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    needs_write = True
-    if path.exists():
-        try:
-            with path.open('r', encoding='utf-8', newline='') as f:
-                first = next(csv.reader(f), None)
-            needs_write = first != header
-        except Exception:
-            needs_write = True
-    if needs_write:
+    if not path.exists() or path.stat().st_size == 0:
         with path.open('w', encoding='utf-8', newline='') as f:
             csv.writer(f).writerow(header)
+        return
+
+    try:
+        with path.open('r', encoding='utf-8', newline='') as f:
+            reader = csv.DictReader(f)
+            existing_header = reader.fieldnames or []
+            rows = list(reader)
+    except Exception:
+        return
+
+    if existing_header == header:
+        return
+
+    # Migrate compatible legacy CSVs by column name. Existing values are
+    # retained and newly introduced columns are left empty.
+    tmp_path = path.with_suffix(path.suffix + '.tmp')
+    with tmp_path.open('w', encoding='utf-8', newline='') as f:
+        writer = csv.DictWriter(f, fieldnames=header, extrasaction='ignore')
+        writer.writeheader()
+        for row in rows:
+            writer.writerow({name: row.get(name, '') for name in header})
+    tmp_path.replace(path)
 
 
 def append_csv_row(path: str | Path, row: list[object]) -> None:
