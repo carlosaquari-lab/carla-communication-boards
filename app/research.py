@@ -137,6 +137,7 @@ class ResearchLogger:
         preserved_session_type = getattr(self, "session_type", "test")
         preserved_is_anonymous = bool(getattr(self, "is_anonymous", True))
         self.session_id = self._new_session_id()
+        self.session_events_path = self.logs_dir / f"events_{self.session_id}.csv"
         self.session_start_time = time.time()
         self.session_start_iso = datetime.fromtimestamp(self.session_start_time).isoformat(timespec="seconds")
         self._last_event_ts = self.session_start_time
@@ -394,8 +395,6 @@ class ResearchLogger:
                 self.write_session_summary(user_id="", user_name="", reason=reason)
             except Exception as exc:
                 self._record_persistence_issue("start_new_session_previous_summary", exc)
-        self.session_id = self._new_session_id()
-        self.session_events_path = self.logs_dir / f"events_{self.session_id}.csv"
         self.reset_session(new_mode=self.session_start_mode)
 
 
